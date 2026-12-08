@@ -166,6 +166,7 @@ func main() {
 			aiClient = ai.NewOpenAIClient(cfg.AI.BaseURL, cfg.AI.APIKey, cfg.AI.Model)
 			aiClient.(*ai.OpenAIClient).SetSystem(aiSystemPrompt)
 			aiClient.(*ai.OpenAIClient).SetTemperature(cfg.AI.Temperature)
+			aiClient.(*ai.OpenAIClient).SetMaxTokens(cfg.AI.MaxTokens)
 		}
 	}
 

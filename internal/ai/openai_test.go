@@ -194,3 +194,59 @@ func TestOpenAIClient_WithoutImages(t *testing.T) {
 		t.Fatalf("Generate error: %v", err)
 	}
 }
+
+// TestOpenAIClient_MaxTokens — hotfix 29.2: заданный кап токенов уходит в
+// запрос как max_tokens (ограничивает wall-time thinking-моделей).
+func TestOpenAIClient_MaxTokens(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var reqBody map[string]interface{}
+		if err := json.NewDecoder(r.Body).Decode(&reqBody); err != nil {
+			t.Fatalf("decode error: %v", err)
+		}
+		if v, ok := reqBody["max_tokens"].(float64); !ok || v != 4000 {
+			t.Errorf("max_tokens = %v, want 4000", reqBody["max_tokens"])
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"choices": []map[string]interface{}{
+				{"message": map[string]string{"content": "ok"}},
+			},
+		})
+	}))
+	defer srv.Close()
+
+	client := ai.NewOpenAIClient(srv.URL, "test-key", "test-model")
+	client.SetMaxTokens(4000)
+	if _, err := client.Generate(context.Background(), "test", nil); err != nil {
+		t.Fatalf("Generate error: %v", err)
+	}
+}
+
+// TestOpenAIClient_MaxTokensDisabled — регресс (hotfix 29.2): без капа (0)
+// ключ max_tokens в запросе НЕ появляется (legacy-поведение не меняется).
+func TestOpenAIClient_MaxTokensDisabled(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var reqBody map[string]interface{}
+		if err := json.NewDecoder(r.Body).Decode(&reqBody); err != nil {
+			t.Fatalf("decode error: %v", err)
+		}
+		if _, present := reqBody["max_tokens"]; present {
+			t.Errorf("max_tokens present = %v, want absent (legacy)", reqBody["max_tokens"])
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"choices": []map[string]interface{}{
+				{"message": map[string]string{"content": "ok"}},
+			},
+		})
+	}))
+	defer srv.Close()
+
+	client := ai.NewOpenAIClient(srv.URL, "test-key", "test-model")
+	client.SetMaxTokens(0)
+	if _, err := client.Generate(context.Background(), "test", nil); err != nil {
+		t.Fatalf("Generate error: %v", err)
+	}
+}
