@@ -1,0 +1,9 @@
+# Квитанция hotfix v0.29.2 (шаг 29.2) — 2026-12-08
+
+### [x] 29.2 — Хотфикс: кап токенов вывода AI (`max_tokens`, v0.29.2) — CLOSED 2026-12-08
+
+- **Баг (прод-путь после свитча на Basalt :8091, 08.12):** openai-клиент (`internal/ai/openai.go`) шлёт запросы `/v1/chat/completions` без `max_tokens`; thinking-модель (qwen3.8-27b) «думает» 5–13k токенов на вердиктах с картинками → wall 83–263s > таймаут HTTP-клиента 120s → timeout+ретраи на письмах с 3+ картинками (в прод-БД есть письма с 9/11/12/13 вложениями). Доказательство — multiscan-матрица (боевой промпт mailbridge, 13 вложений письма #1401, `~/basalt/multiscan_results.json`): N=1 82.9s / N=3 240.6s / N=6 263.4s / N=13 147.4s. Картинки дают лишь +4–5s (CPU-энкодер, +9776 prompt-токенов); основной вклад — decode thinking-токенов.
+- **Решение:** env `MAILBRIDGE_AI_MAX_TOKENS` (default 4000, 0 = без капа = legacy) → `max_tokens` в body запроса (`internal/config/config.go`, `internal/ai/openai.go:Generate` + `SetMaxTokens`, `cmd/mailbridge/main.go`). Худший случай ~80s < 120s даже с 13 картинками. Проверено: Basalt уважает клиентский `max_tokens` (проба 08.12: max_tokens=300 → serve.log `output cap 300`, ответ ровно 300 токенов, finish=length). Ollama-клиент не тронут (не прод-путь). Прод-конфиг не меняется — default 4000 подхватится при деплое нового бинарника.
+- **Исполнение:** ветка `hotfix/ai-max-tokens` от тега `v0.29.1` (прод-бинарник 3cd0fa1); RED→GREEN: `TestOpenAIClient_MaxTokens` (кап в payload) + `TestOpenAIClient_MaxTokensDisabled` (регресс: ключа нет при 0). `make lint` 0 issues, `make test` 20/20 пакетов ok; CI (Lint/Test) pass. PR **#91** (squash `476305b`).
+- **Приёмка:** unit-тесты + живая проба на прод-движке (Basalt). Живой чек реальным письмом с 3+ картинками — после деплоя v0.29.2 в прод.
+- **После выпуска:** прод :8080 — `deploy-released.sh v0.29.2` (команда владельца).

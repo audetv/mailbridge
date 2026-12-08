@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.29.2] - 2026-12-08
+
+v0.29.2 = hotfix: кап токенов вывода AI (вердикты thinking-моделей больше не уходят за таймаут клиента 120s).
+
+### Fixed
+- **Кап токенов вывода AI (hotfix 29.2):** `internal/ai/openai.go` — запросы шлись без `max_tokens`; thinking-модель (qwen3.8-27b на Basalt :8091, прод с 08.12) «думает» 5–13k токенов на вердиктах с картинками → wall 83–263s > таймаут HTTP-клиента 120s → timeout+ретраи на письмах с 3+ картинками (доказательство: multiscan-матрица N=1/3/6/13: 82.9/240.6/263.4/147.4s; картинки дают лишь +4–5s). Новый env `MAILBRIDGE_AI_MAX_TOKENS` (default 4000; 0 = без капа): `max_tokens` в body `/v1/chat/completions`; худший случай ~80s < 120s даже с 13 картинками. Basalt уважает клиентский кап (проба: 300 → finish=length на 300). Ollama-клиент не тронут. Тесты: `TestOpenAIClient_MaxTokens` / `_MaxTokensDisabled`.
+
 ## [0.29.1] - 2026-11-25
 
 v0.29.1 = hotfix vision: openai-клиент передаёт изображения (issue #87).
