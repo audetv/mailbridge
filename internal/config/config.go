@@ -61,6 +61,10 @@ type AIConfig struct {
 	SystemPromptFile string
 	// Temperature — жёсткость ответов (0.1 — строгий JSON, минимум "креатива").
 	Temperature float64
+	// MaxTokens — кап токенов вывода (hotfix 29.2): вердикты thinking-моделей
+	// («мышление» + JSON) без капа доходят до 263s wall > таймаут клиента 120s.
+	// Default 4000: худший случай ~80s даже с 13 картинками. 0 — без капа (legacy).
+	MaxTokens int
 	// AutoApplyDue — v0.25 шаг 7b/7d: авто-принятие AI-сроков (default false).
 	// false (дефолт): AI-срок пишется в ai_due_date + due_ai_pending=1,
 	// решение человека — приём/изменение/отмена в UI (7c).
@@ -126,6 +130,7 @@ func Load() (*Config, error) {
 			SystemPromptFile: getEnv("MAILBRIDGE_AI_SYSTEM_FILE", ""),
 			SystemPrompt:     getEnv("MAILBRIDGE_AI_SYSTEM_PROMPT", ""),
 			Temperature:      getEnvAsFloat("MAILBRIDGE_AI_TEMPERATURE", 0.1),
+			MaxTokens:        getEnvAsInt("MAILBRIDGE_AI_MAX_TOKENS", 4000),
 			AutoApplyDue:     getEnvAsBool("MAILBRIDGE_AI_AUTO_APPLY_DUE", false),
 		},
 		HTTP: HTTPConfig{

@@ -19,6 +19,7 @@ type OpenAIClient struct {
 	model       string
 	system      string
 	temperature float64
+	maxTokens   int
 	httpClient  *http.Client
 }
 
@@ -43,6 +44,12 @@ func (c *OpenAIClient) SetSystem(system string) {
 // SetTemperature устанавливает temperature (0.1 — строгий JSON, минимум креатива).
 func (c *OpenAIClient) SetTemperature(t float64) {
 	c.temperature = t
+}
+
+// SetMaxTokens устанавливает кап токенов вывода (hotfix 29.2): 0 — не передавать
+// max_tokens в запрос (legacy-поведение).
+func (c *OpenAIClient) SetMaxTokens(n int) {
+	c.maxTokens = n
 }
 
 // Generate отправляет промпт в OpenAI-совместимый API и возвращает ответ.
@@ -71,6 +78,11 @@ func (c *OpenAIClient) Generate(ctx context.Context, prompt string, images []str
 		"model":       c.model,
 		"messages":    messages,
 		"temperature": c.temperature,
+	}
+	// hotfix 29.2: кап вывода — ограничивает wall-time thinking-моделей
+	// (без капа вердикт с 3+ картинками > таймаут клиента 120s).
+	if c.maxTokens > 0 {
+		reqBody["max_tokens"] = c.maxTokens
 	}
 
 	body, err := json.Marshal(reqBody)
